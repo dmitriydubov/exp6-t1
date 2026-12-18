@@ -127,6 +127,19 @@ class RefundServiceTest {
         assertEquals(1, fx.outbox.events().size());
     }
 
+    @Test
+    @DisplayName("AC-24: a refund left PENDING by transient failures is not rewritten: updatedAt stays at its creation")
+    void pendingRefundIsNotRewritten() {
+        fx.gateway.scriptRefunds(GatewayResponse.unavailable());
+        fx.gateway.onCall(operation -> fx.setNow(T0.plusSeconds(1)));
+
+        Refund pending = refund("ref-1", "30.00").refund();
+
+        assertEquals(RefundStatus.PENDING, pending.status());
+        assertEquals(T0, pending.updatedAt());
+        assertNull(pending.gatewayRefundId());
+    }
+
     @Tag("risk-replay")
     @Test
     @DisplayName("AC-25: a replay with the same amount returns the refund, another amount is IDEMPOTENCY_CONFLICT")

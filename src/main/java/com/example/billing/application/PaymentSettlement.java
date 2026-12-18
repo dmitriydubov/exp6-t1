@@ -3,7 +3,6 @@ package com.example.billing.application;
 import com.example.billing.domain.ChargeVerdict;
 import com.example.billing.domain.Invoice;
 import com.example.billing.domain.Payment;
-import com.example.billing.domain.PaymentStatus;
 import com.example.billing.domain.PaymentTransitions;
 import java.time.Clock;
 import java.time.Instant;
@@ -12,8 +11,8 @@ import java.util.function.UnaryOperator;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Closes a {@code PENDING} payment in one transaction that starts by locking its invoice; a payment another path has
- * already closed stays as it is.
+ * Closes a {@code PENDING} payment in one transaction that starts by locking its invoice and rereading the payment; the
+ * conditional update leaves a payment another path has already closed as it is.
  */
 public class PaymentSettlement {
 
@@ -57,11 +56,7 @@ public class PaymentSettlement {
     private Optional<Payment> transition(Payment known, UnaryOperator<Payment> change, Instant paidAt) {
         Invoice invoice = invoices.lockById(known.invoiceId())
                 .orElseThrow(() -> BillingException.notFound(known.invoiceId()));
-        Optional<Payment> current = payments.findById(known.id()).filter(p -> p.status() == PaymentStatus.PENDING);
-        if (current.isEmpty()) {
-            return Optional.empty();
-        }
-        Payment next = change.apply(current.get());
+        Payment next = change.apply(reread(known.id()));
         if (!payments.updateFromPending(next)) {
             return Optional.empty();
         }
