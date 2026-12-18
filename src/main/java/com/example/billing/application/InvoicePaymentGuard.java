@@ -6,14 +6,21 @@ import com.example.billing.domain.Payment;
 import java.util.Optional;
 
 /**
- * Admits a change of an invoice only while it is {@code OPEN} and has no payment in progress.
+ * Locks an invoice row for the current transaction and admits its change only while it is {@code OPEN} and has no
+ * payment in progress.
  */
 public class InvoicePaymentGuard {
 
+    private final InvoiceRepository invoices;
     private final PaymentRepository payments;
 
-    public InvoicePaymentGuard(PaymentRepository payments) {
+    public InvoicePaymentGuard(InvoiceRepository invoices, PaymentRepository payments) {
+        this.invoices = invoices;
         this.payments = payments;
+    }
+
+    public Invoice lock(String invoiceId) {
+        return invoices.lockById(invoiceId).orElseThrow(() -> BillingException.notFound(invoiceId));
     }
 
     public void requireChangeable(Invoice invoice) {

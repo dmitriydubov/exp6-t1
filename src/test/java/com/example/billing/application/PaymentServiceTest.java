@@ -277,7 +277,7 @@ class PaymentServiceTest {
         fx.pay(invoice, "pay-1");
 
         assertEquals(1, fx.payments.findByInvoice(invoice.id()).size());
-        assertEquals(List.of(invoice.id()), fx.paymentService.listByInvoice(invoice.id()).stream()
+        assertEquals(List.of(invoice.id()), fx.paymentQueries.listByInvoice(invoice.id()).stream()
                 .map(Payment::invoiceId).toList());
     }
 
@@ -308,7 +308,7 @@ class PaymentServiceTest {
         Payment paid = fx.pay(invoice, "pay-1");
         int outboxRows = fx.outbox.events().size();
 
-        assertTrue(fx.paymentSettlement.settle(paid, ChargeVerdict.paid("ch_9"), T0)
+        assertTrue(fx.paymentSettlement.settle(paid, ChargeVerdict.paid("ch_9"))
                 .isEmpty());
         assertEquals(outboxRows, fx.outbox.events().size());
         assertEquals("ch_1", fx.payments.findById(paid.id()).orElseThrow().chargeId());
@@ -320,16 +320,16 @@ class PaymentServiceTest {
         Invoice invoice = fx.openInvoice();
         Payment payment = fx.pay(invoice, "pay-1");
 
-        assertEquals(payment, fx.paymentService.getById(payment.id()));
-        assertEquals(List.of(payment), fx.paymentService.listByInvoice(invoice.id()));
+        assertEquals(payment, fx.paymentQueries.getPayment(payment.id()));
+        assertEquals(List.of(payment), fx.paymentQueries.listByInvoice(invoice.id()));
         assertEquals("paymentId", assertThrows(BillingException.class,
-                () -> fx.paymentService.getById("bad id")).detail());
+                () -> fx.paymentQueries.getPayment("bad id")).detail());
         assertEquals("missing", assertThrows(BillingException.class,
-                () -> fx.paymentService.getById("missing")).detail());
+                () -> fx.paymentQueries.getPayment("missing")).detail());
         assertEquals("invoiceId", assertThrows(BillingException.class,
-                () -> fx.paymentService.listByInvoice("bad id")).detail());
+                () -> fx.paymentQueries.listByInvoice("bad id")).detail());
         assertEquals("missing", assertThrows(BillingException.class,
-                () -> fx.paymentService.listByInvoice("missing")).detail());
+                () -> fx.paymentQueries.listByInvoice("missing")).detail());
     }
 
     @Tag("risk-contract")

@@ -22,7 +22,7 @@ JUnit 6.
 | `domain` | `Money`, `Plan`, `Account`, `Subscription`, `UsageRecord`, `Invoice`, `AuditEvent`, `SubscriptionPolicy`, `InvoiceCalculator` | нет |
 | `domain` (платежи) | `Payment`, `Refund`, `ChargeVerdict`, `RefundVerdict`, `GatewayEvent`, `OutboxEvent`, `PaymentTransitions`, `RefundTransitions`, `PaymentEvents` | нет |
 | `application` | транзакционные сервисы, порты хранилищ, валидация входа, `BillingException` | `domain` |
-| `application` (платежи) | оркестраторы `PaymentService`, `RefundService`, `ReconciliationService`, `WebhookService` без транзакции; шаги записи `PaymentOpening`, `PaymentSettlement`, `RefundOpening`, `RefundSettlement`, `WebhookIntake` с `@Transactional`; повторы `GatewayRetrier`; подпись `WebhookSignature`; outbox `OutboxWriter`, `OutboxPublisher`; порты шлюза, ожидания и публикации | `domain` |
+| `application` (платежи) | оркестраторы `PaymentService`, `RefundService`, `ReconciliationService` со `StuckOperationResolver`, `WebhookService` без транзакции; шаги записи `PaymentOpening`, `PaymentSettlement`, `RefundOpening`, `RefundSettlement`, `WebhookIntake` с `@Transactional`; вызовы шлюза с повторами `GatewayCalls` и `GatewayRetrier`; чтение `PaymentQueries`; подпись `WebhookSignature`; outbox `OutboxWriter`, `OutboxPublisher`; порты шлюза, ожидания и публикации | `domain` |
 | `adapter.persistence` | SQL-репозитории на `JdbcClient` поверх схемы миграций Flyway | `application`, `domain` |
 | `adapter.gateway` | клиент шлюза на `RestClient` с таймаутами и разбором ответов, разбор тела вебхука | `application`, `domain` |
 | `adapter.scheduling` | фоновые задачи сверки и публикации outbox, пауза между вызовами шлюза | `application` |

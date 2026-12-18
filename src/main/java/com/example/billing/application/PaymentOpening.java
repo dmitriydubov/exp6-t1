@@ -8,24 +8,17 @@ import java.util.Optional;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Writes a {@code PENDING} payment of an invoice before the gateway is called, or finds it by its idempotency key.
+ * Writes a {@code PENDING} payment of an invoice before the gateway is called, or finds it by its idempotency key; the
+ * invoice row stays locked until the transaction ends.
  */
 public class PaymentOpening {
 
-    private final InvoiceRepository invoices;
     private final PaymentRepository payments;
     private final InvoicePaymentGuard guard;
     private final IdGenerator ids;
     private final Clock clock;
 
-    public PaymentOpening(
-            InvoiceRepository invoices,
-            PaymentRepository payments,
-            InvoicePaymentGuard guard,
-            IdGenerator ids,
-            Clock clock
-    ) {
-        this.invoices = invoices;
+    public PaymentOpening(PaymentRepository payments, InvoicePaymentGuard guard, IdGenerator ids, Clock clock) {
         this.payments = payments;
         this.guard = guard;
         this.ids = ids;
@@ -33,16 +26,14 @@ public class PaymentOpening {
     }
 
     @Transactional
-    public PaymentResult open(PayInvoiceCommand command) {
-        String invoiceId = InputValidator.requireKey(command.invoiceId(), "invoiceId");
-        String key = InputValidator.requireKey(command.idempotencyKey(), "idempotencyKey");
-        Invoice invoice = invoices.lockById(invoiceId).orElseThrow(() -> BillingException.notFound(invoiceId));
-        Optional<Payment> existing = payments.findByIdempotencyKey(invoiceId, key);
+    public PaymentResult open(PaymentIntent intent) {
+        Invoice invoice = guard.lock(intent.invoiceId());
+        Optional<Payment> existing = payments.findByIdempotencyKey(invoice.id(), intent.idempotencyKey());
         if (existing.isPresent()) {
             return new PaymentResult(existing.get(), true);
         }
         guard.requireChangeable(invoice);
-        Payment created = PaymentTransitions.open(ids.nextId(), invoice, key, clock.instant());
+        Payment created = PaymentTransitions.open(ids.nextId(), invoice, intent.idempotencyKey(), clock.instant());
         payments.insert(created);
         return new PaymentResult(created, false);
     }

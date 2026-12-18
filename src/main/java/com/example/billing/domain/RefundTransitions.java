@@ -11,12 +11,11 @@ public final class RefundTransitions {
     }
 
     public static Refund open(String id, RefundIntent intent, Instant now) {
-        return new Refund(id, intent.paymentId(), intent.idempotencyKey(), intent.amount(), RefundStatus.PENDING,
-                null, null, now, now);
+        return new Refund(id, intent, RefundStatus.PENDING, null, null, now, now);
     }
 
     public static Refund settle(Refund current, RefundVerdict verdict, Instant now) {
-        return new Refund(current.id(), current.paymentId(), current.idempotencyKey(), current.amount(),
-                verdict.status(), verdict.gatewayRefundId(), verdict.failureReason(), current.createdAt(), now);
+        return new Refund(current.id(), current.intent(), verdict.status(), verdict.gatewayRefundId(),
+                verdict.failureReason(), current.createdAt(), now);
     }
 }

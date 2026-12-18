@@ -38,7 +38,7 @@ public class WebhookIntake {
     }
 
     private WebhookOutcome settle(Payment known, GatewayEvent event) {
-        return settlement.settle(known, event.verdict(), event.occurredAt())
+        return settlement.settle(known, event)
                 .map(settled -> WebhookOutcome.APPLIED)
                 .orElse(WebhookOutcome.ALREADY_FINAL);
     }

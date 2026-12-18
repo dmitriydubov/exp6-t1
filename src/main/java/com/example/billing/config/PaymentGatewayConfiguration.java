@@ -2,6 +2,7 @@ package com.example.billing.config;
 
 import com.example.billing.adapter.gateway.RestClientPaymentGateway;
 import com.example.billing.adapter.scheduling.ThreadSleepPause;
+import com.example.billing.application.GatewayCalls;
 import com.example.billing.application.GatewayRetrier;
 import com.example.billing.application.PaymentGateway;
 import com.example.billing.application.RetryPolicy;
@@ -14,7 +15,7 @@ import org.springframework.web.client.RestClient;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Wires the HTTP client of the payment gateway with its timeouts and the retry policy of gateway calls.
+ * Wires the HTTP client of the payment gateway with its timeouts and the gateway calls with their retry policy.
  */
 @Configuration
 @EnableConfigurationProperties({GatewayProperties.class, PaymentsProperties.class, OutboxProperties.class})
@@ -40,8 +41,8 @@ public class PaymentGatewayConfiguration {
     }
 
     @Bean
-    public GatewayRetrier gatewayRetrier(GatewayProperties properties) {
+    public GatewayCalls gatewayCalls(PaymentGateway paymentGateway, GatewayProperties properties) {
         RetryPolicy policy = new RetryPolicy(properties.maxAttempts(), properties.initialBackoff());
-        return new GatewayRetrier(policy, new ThreadSleepPause());
+        return new GatewayCalls(paymentGateway, new GatewayRetrier(policy, new ThreadSleepPause()));
     }
 }

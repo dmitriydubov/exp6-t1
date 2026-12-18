@@ -128,8 +128,7 @@ public class InvoiceService {
     }
 
     private Invoice requireOpenInvoice(String rawInvoiceId) {
-        String id = InputValidator.requireKey(rawInvoiceId, "invoiceId");
-        Invoice current = invoices.lockById(id).orElseThrow(() -> BillingException.notFound(id));
+        Invoice current = paymentGuard.lock(InputValidator.requireKey(rawInvoiceId, "invoiceId"));
         paymentGuard.requireChangeable(current);
         return current;
     }

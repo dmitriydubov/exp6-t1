@@ -153,8 +153,9 @@ class RefundApiTest extends StubbedPaymentApiSupport {
         assertEquals(201, refund(paymentId, "ref-4", "40.50").status());
         STUB.script(CHARGE, Reply.of(201, "{\"chargeId\":\"ch_1\",\"status\":\"SUCCEEDED\"}"));
         assertEquals(201, refund(pay(openInvoice(), "pay-1").text("id"), "ref-min", "0.01").status());
-        assertEquals(0, jdbc.sql("SELECT COUNT(*) FROM refunds WHERE idempotency_key = 'ref-x'")
-                .query(Integer.class).single());
+        assertEquals(0, jdbc.sql("SELECT COUNT(*) FROM refunds WHERE idempotency_key = 'ref-x' "
+                        + "AND payment_id IN (:payment, :pending)")
+                .param("payment", paymentId).param("pending", pendingId).query(Integer.class).single());
     }
 
     @Tag("risk-order")

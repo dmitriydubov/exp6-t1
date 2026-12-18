@@ -81,13 +81,14 @@ class PaymentTransitionsTest {
     @Test
     @DisplayName("AC-23: a refund opens PENDING and settles with the gateway refund and the reason")
     void refundTransitions() {
-        Refund opened = RefundTransitions.open("ref-id", new RefundIntent("pay-id", "ref-1", Money.parse("30")), T0);
+        RefundIntent intent = new RefundIntent("pay-id", "ref-1", Money.parse("30"));
+        Refund opened = RefundTransitions.open("ref-id", intent, T0);
         Refund settled = RefundTransitions.settle(opened, RefundVerdict.failed("re_2"), T1);
 
-        assertEquals(new Refund("ref-id", "pay-id", "ref-1", Money.parse("30.00"), RefundStatus.PENDING, null, null,
-                T0, T0), opened);
-        assertEquals(new Refund("ref-id", "pay-id", "ref-1", Money.parse("30.00"), RefundStatus.FAILED, "re_2",
-                "FAILED", T0, T1), settled);
+        assertEquals(new Refund("ref-id", intent, RefundStatus.PENDING, null, null, T0, T0), opened);
+        assertEquals(new Refund("ref-id", intent, RefundStatus.FAILED, "re_2", "FAILED", T0, T1), settled);
+        assertEquals(List.of("pay-id", "ref-1", "30.00"),
+                List.of(settled.paymentId(), settled.idempotencyKey(), settled.amount().toString()));
     }
 
     @Test

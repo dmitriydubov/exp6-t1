@@ -259,11 +259,11 @@ class RefundServiceTest {
         Refund first = refund("ref-1", "30.00").refund();
         Refund second = refund("ref-2", "20.00").refund();
 
-        assertEquals(List.of(first, second), fx.refundService.listByPayment(payment.id()));
+        assertEquals(List.of(first, second), fx.paymentQueries.listRefunds(payment.id()));
         assertEquals("missing", assertThrows(BillingException.class,
-                () -> fx.refundService.listByPayment("missing")).detail());
+                () -> fx.paymentQueries.listRefunds("missing")).detail());
         assertEquals("paymentId", assertThrows(BillingException.class,
-                () -> fx.refundService.listByPayment("bad id")).detail());
+                () -> fx.paymentQueries.listRefunds("bad id")).detail());
     }
 
     @Test
@@ -279,7 +279,7 @@ class RefundServiceTest {
     }
 
     private static Refund failedCopy(Refund refund) {
-        return new Refund(refund.id(), refund.paymentId(), refund.idempotencyKey(), refund.amount(),
-                RefundStatus.FAILED, null, "NOT_REFUNDED", refund.createdAt(), refund.updatedAt());
+        return new Refund(refund.id(), refund.intent(), RefundStatus.FAILED, null, "NOT_REFUNDED", refund.createdAt(),
+                refund.updatedAt());
     }
 }

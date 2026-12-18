@@ -175,8 +175,8 @@ class ReconciliationServiceTest {
     void refundClosedElsewhere() {
         Refund pending = stuckRefund();
         fx.gateway.scriptRefundLookups(PaymentTestFixture.refundSucceeded("re_7"));
-        fx.gateway.onCall(operation -> fx.refunds.put(new Refund(pending.id(), pending.paymentId(),
-                pending.idempotencyKey(), pending.amount(), RefundStatus.FAILED, null, "FAILED", T0, T0)));
+        fx.gateway.onCall(operation -> fx.refunds.put(new Refund(pending.id(), pending.intent(), RefundStatus.FAILED,
+                null, "FAILED", T0, T0)));
         fx.setNow(AT_CUTOFF);
 
         assertEquals(new ReconcileReport(1, 0, 0, 0), fx.reconciliation.reconcile());

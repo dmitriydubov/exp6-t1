@@ -24,31 +24,18 @@ public final class PaymentEvents {
     }
 
     public static Map<String, String> invoicePaid(Invoice paidInvoice, Payment payment) {
-        Map<String, String> payload = new LinkedHashMap<>();
-        payload.put(INVOICE_ID, paidInvoice.id());
-        payload.put("accountId", paidInvoice.accountId());
-        payload.put("subscriptionId", paidInvoice.subscriptionId());
-        payload.put(PAYMENT_ID, payment.id());
-        payload.put(AMOUNT, payment.amount().toString());
-        payload.put("paidAt", paidInvoice.paidAt().toString());
-        return Collections.unmodifiableMap(payload);
+        return payload(INVOICE_ID, paidInvoice.id(), "accountId", paidInvoice.accountId(),
+                "subscriptionId", paidInvoice.subscriptionId(), PAYMENT_ID, payment.id(),
+                AMOUNT, payment.amount().toString(), "paidAt", paidInvoice.paidAt().toString());
     }
 
     public static Map<String, String> paymentFailed(Payment payment) {
-        Map<String, String> payload = new LinkedHashMap<>();
-        payload.put(PAYMENT_ID, payment.id());
-        payload.put(INVOICE_ID, payment.invoiceId());
-        payload.put("reason", payment.failureReason());
-        return Collections.unmodifiableMap(payload);
+        return payload(PAYMENT_ID, payment.id(), INVOICE_ID, payment.invoiceId(), "reason", payment.failureReason());
     }
 
     public static Map<String, String> paymentRefunded(Payment refundedPayment, Refund refund) {
-        Map<String, String> payload = new LinkedHashMap<>();
-        payload.put(PAYMENT_ID, refundedPayment.id());
-        payload.put("refundId", refund.id());
-        payload.put(AMOUNT, refund.amount().toString());
-        payload.put("refundedTotal", refundedPayment.refundedAmount().toString());
-        return Collections.unmodifiableMap(payload);
+        return payload(PAYMENT_ID, refundedPayment.id(), "refundId", refund.id(), AMOUNT, refund.amount().toString(),
+                "refundedTotal", refundedPayment.refundedAmount().toString());
     }
 
     public static String paymentSucceededAudit(Payment payment) {
@@ -58,5 +45,13 @@ public final class PaymentEvents {
     public static String paymentRefundedAudit(Payment refundedPayment, Refund refund) {
         return "refundId=" + refund.id() + ",amount=" + refund.amount()
                 + ",refundedTotal=" + refundedPayment.refundedAmount();
+    }
+
+    private static Map<String, String> payload(String... namesAndValues) {
+        Map<String, String> payload = new LinkedHashMap<>();
+        for (int i = 0; i < namesAndValues.length; i += 2) {
+            payload.put(namesAndValues[i], namesAndValues[i + 1]);
+        }
+        return Collections.unmodifiableMap(payload);
     }
 }

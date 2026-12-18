@@ -9,7 +9,6 @@ import com.example.billing.domain.RefundIntent;
 import com.example.billing.domain.RefundTransitions;
 import java.time.Clock;
 import java.util.EnumSet;
-import java.util.Optional;
 import java.util.Set;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,17 +34,17 @@ public class RefundOpening {
     }
 
     @Transactional
-    public RefundStart open(RefundCommand command) {
-        String paymentId = InputValidator.requireKey(command.paymentId(), "paymentId");
-        String key = InputValidator.requireKey(command.idempotencyKey(), "idempotencyKey");
-        Money amount = AmountValidator.requirePositiveAmount(command.amount(), "amount");
-        Payment payment = payments.lockById(paymentId).orElseThrow(() -> BillingException.notFound(paymentId));
-        Optional<Refund> existing = refunds.findByIdempotencyKey(paymentId, key);
-        if (existing.isPresent()) {
-            return replay(existing.get(), payment, amount);
-        }
-        requireRefundable(payment, amount);
-        Refund created = RefundTransitions.open(ids.nextId(), new RefundIntent(paymentId, key, amount), clock.instant());
+    public RefundStart open(RefundIntent intent) {
+        Payment payment = payments.lockById(intent.paymentId())
+                .orElseThrow(() -> BillingException.notFound(intent.paymentId()));
+        return refunds.findByIdempotencyKey(payment.id(), intent.idempotencyKey())
+                .map(existing -> replay(existing, payment, intent.amount()))
+                .orElseGet(() -> create(payment, intent));
+    }
+
+    private RefundStart create(Payment payment, RefundIntent intent) {
+        requireRefundable(payment, intent.amount());
+        Refund created = RefundTransitions.open(ids.nextId(), intent, clock.instant());
         refunds.insert(created);
         return new RefundStart(created, payment, false);
     }

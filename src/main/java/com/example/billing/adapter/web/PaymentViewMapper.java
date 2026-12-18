@@ -30,6 +30,14 @@ public final class PaymentViewMapper {
         return ResponseEntity.status(status).body(toView(refund, result.replayed()));
     }
 
+    public static PaymentView toView(Payment payment) {
+        return toView(payment, false);
+    }
+
+    public static RefundView toView(Refund refund) {
+        return toView(refund, false);
+    }
+
     public static PaymentView toView(Payment payment, boolean replayed) {
         return new PaymentView(
                 payment.id(),

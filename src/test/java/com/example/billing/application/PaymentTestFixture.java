@@ -25,18 +25,19 @@ public final class PaymentTestFixture {
     public final ScriptedPaymentGateway gateway = new ScriptedPaymentGateway();
     public final RecordingPause pause = new RecordingPause();
     public final OutboxWriter outboxWriter = new OutboxWriter(outbox, billing.ids, billing.clock);
-    public final PaymentSettlement paymentSettlement = new PaymentSettlement(billing.invoices, payments,
+    public final InvoicePaymentGuard guard = new InvoicePaymentGuard(billing.invoices, payments);
+    public final PaymentSettlement paymentSettlement = new PaymentSettlement(guard, payments,
             new PaymentJournal(billing.invoices, outboxWriter, billing.auditService), billing.clock);
     public final RefundSettlement refundSettlement =
             new RefundSettlement(payments, refunds, outboxWriter, billing.auditService, billing.clock);
-    public final ReconciliationService reconciliation = new ReconciliationService(payments, refunds, gateway,
-            paymentSettlement, refundSettlement, Duration.ofMinutes(15), billing.clock);
+    public final PaymentQueries paymentQueries = new PaymentQueries(billing.invoiceService, payments, refunds);
     public final WebhookService webhookService = new WebhookService(
             new WebhookSignature(new WebhookSettings(SECRET, Duration.ofMinutes(5)), billing.clock),
             new JacksonWebhookPayloadParser(JsonMapper.builder().build()),
             new WebhookIntake(gatewayEvents, payments, paymentSettlement, billing.clock));
     public final PaymentService paymentService;
     public final RefundService refundService;
+    public final ReconciliationService reconciliation;
     private int accounts;
 
     public PaymentTestFixture() {
@@ -44,12 +45,14 @@ public final class PaymentTestFixture {
     }
 
     public PaymentTestFixture(RetryPolicy policy) {
-        GatewayRetrier retrier = new GatewayRetrier(policy, pause);
-        PaymentOpening opening = new PaymentOpening(billing.invoices, payments, new InvoicePaymentGuard(payments),
-                billing.ids, billing.clock);
-        paymentService = new PaymentService(opening, paymentSettlement, retrier, gateway, billing.invoices, payments);
+        GatewayCalls calls = new GatewayCalls(gateway, new GatewayRetrier(policy, pause));
+        paymentService = new PaymentService(new PaymentOpening(payments, guard, billing.ids, billing.clock),
+                paymentSettlement, calls);
         refundService = new RefundService(new RefundOpening(payments, refunds, billing.ids, billing.clock),
-                refundSettlement, retrier, gateway, payments, refunds);
+                refundSettlement, calls, refunds);
+        reconciliation = new ReconciliationService(payments, refunds,
+                new StuckOperationResolver(calls, paymentSettlement, refundSettlement), Duration.ofMinutes(15),
+                billing.clock);
         billing.planService.create(new CreatePlanCommand("PAY_M", "Pay monthly", "GROWTH", "MONTHLY", "60.25", 100L,
                 "0.10"));
         gateway.scriptCharges(succeeded("ch_1"));

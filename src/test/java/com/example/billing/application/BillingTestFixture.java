@@ -252,7 +252,7 @@ public final class BillingTestFixture {
     public final UsageService usageService = new UsageService(usage, subscriptionService, planService, ids, clock);
     public final InvoiceService invoiceService = new InvoiceService(
             invoices, subscriptions, accountService, planService, usageService, auditService,
-            new InvoicePaymentGuard(payments), ids, clock);
+            new InvoicePaymentGuard(invoices, payments), ids, clock);
 
     public void setNow(Instant nextNow) {
         this.now = nextNow;

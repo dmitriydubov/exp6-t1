@@ -1,6 +1,7 @@
 package com.example.billing.application;
 
 import com.example.billing.domain.ChargeVerdict;
+import com.example.billing.domain.GatewayEvent;
 import com.example.billing.domain.Invoice;
 import com.example.billing.domain.Payment;
 import com.example.billing.domain.PaymentTransitions;
@@ -16,18 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
  */
 public class PaymentSettlement {
 
-    private final InvoiceRepository invoices;
+    private final InvoicePaymentGuard guard;
     private final PaymentRepository payments;
     private final PaymentJournal journal;
     private final Clock clock;
 
-    public PaymentSettlement(
-            InvoiceRepository invoices,
-            PaymentRepository payments,
-            PaymentJournal journal,
-            Clock clock
-    ) {
-        this.invoices = invoices;
+    public PaymentSettlement(InvoicePaymentGuard guard, PaymentRepository payments, PaymentJournal journal, Clock clock) {
+        this.guard = guard;
         this.payments = payments;
         this.journal = journal;
         this.clock = clock;
@@ -45,17 +41,29 @@ public class PaymentSettlement {
     }
 
     /**
-     * Applies a verdict of a webhook event or a status lookup; empty when the payment is no longer pending.
+     * Applies the verdict of a status lookup; the invoice is paid at the moment of the step. Empty when the payment is
+     * no longer pending.
      */
     @Transactional
-    public Optional<Payment> settle(Payment known, ChargeVerdict verdict, Instant paidAt) {
+    public Optional<Payment> settle(Payment known, ChargeVerdict verdict) {
+        return keepingAttempts(known, verdict, clock.instant());
+    }
+
+    /**
+     * Applies a webhook event; the invoice is paid at {@code occurredAt}. Empty when the payment is no longer pending.
+     */
+    @Transactional
+    public Optional<Payment> settle(Payment known, GatewayEvent event) {
+        return keepingAttempts(known, event.verdict(), event.occurredAt());
+    }
+
+    private Optional<Payment> keepingAttempts(Payment known, ChargeVerdict verdict, Instant paidAt) {
         Instant now = clock.instant();
         return transition(known, current -> PaymentTransitions.settle(current, verdict, current.attempts(), now), paidAt);
     }
 
     private Optional<Payment> transition(Payment known, UnaryOperator<Payment> change, Instant paidAt) {
-        Invoice invoice = invoices.lockById(known.invoiceId())
-                .orElseThrow(() -> BillingException.notFound(known.invoiceId()));
+        Invoice invoice = guard.lock(known.invoiceId());
         Payment next = change.apply(reread(known.id()));
         if (!payments.updateFromPending(next)) {
             return Optional.empty();

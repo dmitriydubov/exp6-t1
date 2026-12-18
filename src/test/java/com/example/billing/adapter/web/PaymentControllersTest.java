@@ -21,8 +21,8 @@ import org.springframework.http.ResponseEntity;
 class PaymentControllersTest {
 
     private final PaymentTestFixture fx = new PaymentTestFixture();
-    private final PaymentController payments = new PaymentController(fx.paymentService);
-    private final RefundController refunds = new RefundController(fx.refundService);
+    private final PaymentController payments = new PaymentController(fx.paymentService, fx.paymentQueries);
+    private final RefundController refunds = new RefundController(fx.refundService, fx.paymentQueries);
     private final ReconciliationController reconciliation = new ReconciliationController(fx.reconciliation);
     private final GatewayWebhookController webhooks = new GatewayWebhookController(fx.webhookService);
 
