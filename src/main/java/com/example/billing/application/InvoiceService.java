@@ -30,6 +30,7 @@ public class InvoiceService {
     private final PlanService plans;
     private final UsageService usage;
     private final AuditService audit;
+    private final InvoicePaymentGuard paymentGuard;
     private final IdGenerator ids;
     private final Clock clock;
 
@@ -40,6 +41,7 @@ public class InvoiceService {
             PlanService plans,
             UsageService usage,
             AuditService audit,
+            InvoicePaymentGuard paymentGuard,
             IdGenerator ids,
             Clock clock
     ) {
@@ -49,6 +51,7 @@ public class InvoiceService {
         this.plans = plans;
         this.usage = usage;
         this.audit = audit;
+        this.paymentGuard = paymentGuard;
         this.ids = ids;
         this.clock = clock;
     }
@@ -125,10 +128,8 @@ public class InvoiceService {
     }
 
     private Invoice requireOpenInvoice(String rawInvoiceId) {
-        Invoice current = getById(rawInvoiceId);
-        if (current.status() != InvoiceStatus.OPEN) {
-            throw BillingException.unprocessable("INVOICE_NOT_OPEN", current.status().name());
-        }
+        Invoice current = paymentGuard.lock(InputValidator.requireKey(rawInvoiceId, "invoiceId"));
+        paymentGuard.requireChangeable(current);
         return current;
     }
 }
