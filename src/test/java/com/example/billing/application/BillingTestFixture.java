@@ -186,6 +186,11 @@ public final class BillingTestFixture {
         }
 
         @Override
+        public Optional<Invoice> lockById(String id) {
+            return findById(id);
+        }
+
+        @Override
         public List<Invoice> findByAccount(String accountId) {
             return invoiceMap.values().stream()
                     .filter(i -> i.accountId().equals(accountId))
@@ -213,6 +218,15 @@ public final class BillingTestFixture {
                         status, cur.issuedAt(), paidAt));
             }
         }
+
+        @Override
+        public boolean markPaidIfOpen(String id, Instant paidAt) {
+            boolean open = invoiceMap.get(id).status() == InvoiceStatus.OPEN;
+            if (open) {
+                updateStatus(id, InvoiceStatus.PAID, paidAt);
+            }
+            return open;
+        }
     };
 
     public final AuditEventRepository auditEvents = new AuditEventRepository() {
@@ -229,6 +243,7 @@ public final class BillingTestFixture {
         }
     };
 
+    public final InMemoryPaymentRepository payments = new InMemoryPaymentRepository();
     public final AuditService auditService = new AuditService(auditEvents, ids, clock);
     public final PlanService planService = new PlanService(plans);
     public final AccountService accountService = new AccountService(accounts, auditService, ids, clock);
@@ -236,7 +251,8 @@ public final class BillingTestFixture {
             subscriptions, accountService, planService, invoices, auditService, ids, clock);
     public final UsageService usageService = new UsageService(usage, subscriptionService, planService, ids, clock);
     public final InvoiceService invoiceService = new InvoiceService(
-            invoices, subscriptions, accountService, planService, usageService, auditService, ids, clock);
+            invoices, subscriptions, accountService, planService, usageService, auditService,
+            new InvoicePaymentGuard(payments), ids, clock);
 
     public void setNow(Instant nextNow) {
         this.now = nextNow;
